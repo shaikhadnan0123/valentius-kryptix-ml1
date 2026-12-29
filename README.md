@@ -1,13 +1,18 @@
-# Machine Learning Benchmark, Algorithms from Scratch & Unsupervised Learning
+# Machine Learning Benchmark, Model Evaluation, Algorithms from Scratch & Unsupervised Learning
 
-A comprehensive machine learning repository containing three key empirical studies:
-1. **Supervised Learning Benchmark: Comparative Study of 6 Classification Algorithms** — evaluated on the **Telco Customer Churn** dataset under identical split, preprocessing, and evaluation pipeline conditions.
-2. **Linear Regression from Scratch with NumPy** — vectorized implementation of hypothesis, Mean Squared Error (MSE) cost function, and gradient descent on the **California Housing** dataset, mathematically verified against `scikit-learn`.
-3. **Unsupervised Learning: K-Means + PCA** — cluster discovery and 2D visualization on the **Wine** dataset (13 chemical features, labels hidden), with k chosen via elbow and silhouette analysis.
+A comprehensive machine learning repository containing four empirical studies:
+1. **Model Evaluation Toolkit & Imbalanced Classification Analysis** — reusable `StratifiedKFold` CV (`mean ± std`), confusion matrices, ROC-AUC vs. Precision-Recall curves, accuracy-paradox diagnostics, and out-of-fold threshold calibration on a **4.79% positive** fraud-screening benchmark (plus **Telco Churn** verification).
+2. **Supervised Learning Benchmark: Comparative Study of 6 Classification Algorithms** — evaluated on the **Telco Customer Churn** dataset under identical split, preprocessing, and evaluation pipeline conditions.
+3. **Linear Regression from Scratch with NumPy** — vectorized implementation of hypothesis, Mean Squared Error (MSE) cost function, and gradient descent on the **California Housing** dataset, mathematically verified against `scikit-learn`.
+4. **Unsupervised Learning: K-Means + PCA** — cluster discovery and 2D visualization on the **Wine** dataset (13 chemical features, labels hidden), with k chosen via elbow and silhouette analysis.
 
 ---
 
 ## Table of Contents
+- [Model Evaluation Toolkit & Imbalanced Classification](#model-evaluation-toolkit--imbalanced-classification)
+  - [1. Accuracy Paradox & Stratified CV](#1-accuracy-paradox--stratified-cv)
+  - [2. Confusion Matrices, ROC-AUC vs. Precision-Recall](#2-confusion-matrices-roc-auc-vs-precision-recall)
+  - [3. OOF Threshold Calibration & Deployment Choice](#3-oof-threshold-calibration--deployment-choice)
 - [Supervised Learning Benchmark: 6 Classification Algorithms](#supervised-learning-benchmark-6-classification-algorithms)
   - [1. Dataset Overview](#1-dataset-overview)
   - [2. Experimental Setup & Preprocessing](#2-experimental-setup--preprocessing)
@@ -26,6 +31,47 @@ A comprehensive machine learning repository containing three key empirical studi
 - [Repository Structure](#repository-structure)
 - [Installation & Reproduction](#installation--reproduction)
 - [Future Enhancements](#future-enhancements)
+
+---
+
+## Model Evaluation Toolkit & Imbalanced Classification
+
+A dedicated evaluation suite ([`model-evaluation/evaluator.py`](model-evaluation/evaluator.py) and [`model-evaluation/pipeline.py`](model-evaluation/pipeline.py)) demonstrating stratified k-fold cross-validation (`mean ± std`), confusion-matrix error analysis, ROC-AUC vs. Precision-Recall curves, and zero-leakage threshold calibration under severe class imbalance (**4.79% positive / 95.21% negative**, $n = 10{,}000$; Train = 8,000, Test = 2,000). Full report: [`model-evaluation/README.md`](model-evaluation/README.md).
+
+### 1. Accuracy Paradox & Stratified CV
+
+On this 95.21% negative dataset, predicting *"never fraud"* (`Dummy (Most Frequent)`) achieves **95.20% test accuracy** (`0.9521 ± 0.0003` in 5-fold CV) while catching **0 / 96 frauds** (`Recall = 0.000`, `F1 = 0.000`, `PR-AUC = 0.048`). Unadjusted `Logistic Regression` reaches **95.95% accuracy** yet catches only **17 / 96** frauds (`Recall = 17.7%`).
+
+5-fold `StratifiedKFold` cross-validation on the training split reveals both performance and fold-to-fold variance:
+
+| Model | CV Accuracy | CV F1 (Minority) | CV ROC-AUC | CV PR-AUC (AP) | Test F1 | Test ROC-AUC | Test PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **HistGradientBoosting** | 0.9736 ± 0.0028 | **0.6289 ± 0.0502** | 0.8753 ± 0.0402 | **0.6993 ± 0.0609** | **0.6111** | 0.8450 | **0.6663** |
+| Random Forest | 0.9688 ± 0.0019 | 0.5231 ± 0.0450 | **0.8775 ± 0.0266** | 0.6557 ± 0.0397 | 0.5038 | **0.8561** | 0.6442 |
+| Logistic Regression | 0.9602 ± 0.0022 | 0.3140 ± 0.0460 | 0.7947 ± 0.0394 | 0.4081 ± 0.0372 | 0.2957 | 0.7273 | 0.3975 |
+| Logistic Regression (Balanced) | 0.7650 ± 0.0125 | 0.2205 ± 0.0098 | 0.7972 ± 0.0368 | 0.3925 ± 0.0232 | 0.1812 | 0.7371 | 0.3741 |
+| Dummy (Most Frequent) | 0.9521 ± 0.0003 | 0.0000 ± 0.0000 | 0.5000 ± 0.0000 | 0.0479 ± 0.0003 | 0.0000 | 0.5000 | 0.0480 |
+
+| The Accuracy Paradox | 5-Fold Stratified CV Stability |
+|:---:|:---:|
+| ![Accuracy Paradox](model-evaluation/figures/accuracy_paradox.png) | ![5-Fold CV Scores](model-evaluation/figures/cv_fold_scores.png) |
+
+### 2. Confusion Matrices, ROC-AUC vs. Precision-Recall
+
+- **When Precision-Recall is more informative than ROC-AUC:** Because $\text{FPR} = \frac{FP}{FP + TN}$, abundant True Negatives (`1,904`) dilute False Positives in ROC space, whereas $\text{Precision} = \frac{TP}{TP + FP}$ ignores $TN$ entirely and drops its no-skill baseline to the positive prevalence (`0.048`).
+- **Empirical disagreement:** On the test set, `Random Forest` edges ahead on **ROC-AUC (`0.8561` vs `0.8450`)** due to ranking gains at unusable high-FPR thresholds (`FPR > 0.60`), while `HistGradientBoosting` wins **PR-AUC (`0.6663` vs `0.6442`)**, **F1 (`0.6111` vs `0.5038`)**, and catches **33% more fraud** (`44` vs `33` TP, with only `4` vs `2` FP). Meanwhile, `Logistic Regression (Balanced)` lifts Recall to `58.3%` (`56` TP) at the cost of **466 false alarms** (`10.7%` precision).
+
+| Confusion Matrices | ROC Curves | Precision-Recall Curves |
+|:---:|:---:|:---:|
+| ![Confusion Matrices](model-evaluation/figures/confusion_matrices.png) | ![ROC Curves](model-evaluation/figures/roc_curves.png) | ![PR Curves](model-evaluation/figures/precision_recall_curves.png) |
+
+### 3. OOF Threshold Calibration & Deployment Choice
+
+Selecting the probability cutoff strictly from `X_train` out-of-fold predictions (`t = 0.23` vs default `0.50`) boosts `HistGradientBoosting` test **F1 from `0.6111` to `0.6582`** and **Recall from `45.8%` to `54.2%`** (`52` TP, `10` FP, `44` FN, `83.9%` precision).
+
+**Deployment Decision:** Ship **`HistGradientBoosting` with OOF-tuned threshold `t = 0.23`** (optionally tiered at `0.23` review / `0.50` auto-block) — it dominates both PR-AUC and CV F1 while keeping false-alarm friction under `0.53%` FPR. All 6 unit tests in [`model-evaluation/test_evaluator.py`](model-evaluation/test_evaluator.py) pass, and `--dataset telco` verifies the same toolkit on real mixed-type churn data.
+
+![Threshold Trade-off](model-evaluation/figures/threshold_tradeoff.png)
 
 ---
 
@@ -212,6 +258,23 @@ PC1 is essentially a *phenolic richness* axis (flavanoids, total phenols, OD280)
 
 ```
 .
+├── model-evaluation/
+│   ├── evaluator.py                  # Reusable CV, confusion matrix, ROC, PR & threshold toolkit
+│   ├── pipeline.py                   # CLI benchmark runner (--dataset fraud / telco)
+│   ├── test_evaluator.py             # Unit tests for CV parity, leakage-free OOF, CM & plots
+│   ├── README.md                     # Detailed imbalanced evaluation analysis & deployment rationale
+│   ├── results_summary.csv           # Combined test + CV metrics table
+│   ├── cv_fold_details.csv           # Per-fold stratified CV metrics
+│   ├── threshold_sweep.csv           # Threshold sensitivity metrics
+│   ├── classification_reports.txt    # Per-class precision, recall & F1 breakdown
+│   ├── summary.json                  # Full structured metrics & OOF calibration summary
+│   └── figures/
+│       ├── accuracy_paradox.png      # Accuracy vs Recall, F1 & PR-AUC comparison
+│       ├── cv_fold_scores.png        # 5-fold stratified CV mean ± std & fold scatter
+│       ├── confusion_matrices.png    # Held-out test confusion matrices
+│       ├── roc_curves.png            # Combined ROC curves
+│       ├── precision_recall_curves.png # Combined PR curves with prevalence baseline
+│       └── threshold_tradeoff.png    # Precision/Recall/F1 across thresholds
 ├── data/
 │   └── Telco-Customer-Churn.csv      # Dataset (7,043 rows, 19 features)
 ├── results/
@@ -255,18 +318,26 @@ PC1 is essentially a *phenolic richness* axis (flavanoids, total phenols, OD280)
    pip install -r requirements.txt
    ```
 
-3. **Run the Supervised Classification Benchmark:**
+3. **Run the Model Evaluation Toolkit & Unit Tests:**
+   ```bash
+   python model-evaluation/pipeline.py --dataset fraud --folds 5
+   python model-evaluation/pipeline.py --dataset telco --folds 5
+   python -m unittest discover -s model-evaluation -p "test_*.py" -v
+   ```
+   *Figures and tabular reports are saved to `model-evaluation/`.*
+
+4. **Run the Supervised Classification Benchmark:**
    ```bash
    python main.py
    ```
    *Execution time is < 30 seconds. Output plots and metric summaries will be generated in `results/`.*
 
-4. **Run the From-Scratch Linear Regression Notebook:**
+5. **Run the From-Scratch Linear Regression Notebook:**
    ```bash
    jupyter notebook linear_regression_scratch.ipynb
    ```
 
-5. **Run the Unsupervised Learning Pipeline:**
+6. **Run the Unsupervised Learning Pipeline:**
    ```bash
    python unsupervised-learning/pipeline.py
    ```
