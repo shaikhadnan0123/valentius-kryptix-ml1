@@ -1,14 +1,18 @@
-# Machine Learning Benchmark, Model Evaluation, Algorithms from Scratch & Unsupervised Learning
+# Machine Learning Benchmark, Model Evaluation, Milestone Report, Algorithms from Scratch & Unsupervised Learning
 
-A comprehensive machine learning repository containing four empirical studies:
-1. **Model Evaluation Toolkit & Imbalanced Classification Analysis** — reusable `StratifiedKFold` CV (`mean ± std`), confusion matrices, ROC-AUC vs. Precision-Recall curves, accuracy-paradox diagnostics, and out-of-fold threshold calibration on a **4.79% positive** fraud-screening benchmark (plus **Telco Churn** verification).
-2. **Supervised Learning Benchmark: Comparative Study of 6 Classification Algorithms** — evaluated on the **Telco Customer Churn** dataset under identical split, preprocessing, and evaluation pipeline conditions.
-3. **Linear Regression from Scratch with NumPy** — vectorized implementation of hypothesis, Mean Squared Error (MSE) cost function, and gradient descent on the **California Housing** dataset, mathematically verified against `scikit-learn`.
-4. **Unsupervised Learning: K-Means + PCA** — cluster discovery and 2D visualization on the **Wine** dataset (13 chemical features, labels hidden), with k chosen via elbow and silhouette analysis.
+A comprehensive machine learning repository containing five empirical studies:
+1. **Milestone: Unified Model Comparison Report (ML-1 to ML-4)** — end-to-end comparison of ML-1 baselines, ML-3 unsupervised K-Means + PCA segmentation (`Churn` hidden), and ML-2 supervised algorithms (`Logistic Regression`, `Random Forest`, `HistGradientBoosting`) on **Telco Customer Churn**, evaluated with ML-4's stratified CV, confusion matrices, ROC/PR curves, and OOF threshold calibration.
+2. **Model Evaluation Toolkit & Imbalanced Classification Analysis** — reusable `StratifiedKFold` CV (`mean ± std`), confusion matrices, ROC-AUC vs. Precision-Recall curves, accuracy-paradox diagnostics, and out-of-fold threshold calibration on a **4.79% positive** fraud-screening benchmark (plus **Telco Churn** verification).
+3. **Supervised Learning Benchmark: Comparative Study of 6 Classification Algorithms** — evaluated on the **Telco Customer Churn** dataset under identical split, preprocessing, and evaluation pipeline conditions.
+4. **Linear Regression from Scratch with NumPy** — vectorized implementation of hypothesis, Mean Squared Error (MSE) cost function, and gradient descent on the **California Housing** dataset, mathematically verified against `scikit-learn`.
+5. **Unsupervised Learning: K-Means + PCA** — cluster discovery and 2D visualization on the **Wine** dataset (13 chemical features, labels hidden), with k chosen via elbow and silhouette analysis.
 
 ---
 
 ## Table of Contents
+- [Milestone: Unified Model Comparison Report (ML-1 to ML-4)](#milestone-unified-model-comparison-report-ml-1-to-ml-4)
+  - [1. Unsupervised Segmentation vs. Target](#1-unsupervised-segmentation-vs-target)
+  - [2. Cross-Paradigm Evaluation & Recommendation](#2-cross-paradigm-evaluation--recommendation)
 - [Model Evaluation Toolkit & Imbalanced Classification](#model-evaluation-toolkit--imbalanced-classification)
   - [1. Accuracy Paradox & Stratified CV](#1-accuracy-paradox--stratified-cv)
   - [2. Confusion Matrices, ROC-AUC vs. Precision-Recall](#2-confusion-matrices-roc-auc-vs-precision-recall)
@@ -31,6 +35,39 @@ A comprehensive machine learning repository containing four empirical studies:
 - [Repository Structure](#repository-structure)
 - [Installation & Reproduction](#installation--reproduction)
 - [Future Enhancements](#future-enhancements)
+
+---
+
+## Milestone: Unified Model Comparison Report (ML-1 to ML-4)
+
+A cross-paradigm study on [`data/Telco-Customer-Churn.csv`](data/Telco-Customer-Churn.csv) ($n = 7{,}043$; Train = 5,634, Test = 1,409; 26.54% churn) comparing **ML-1** (preprocessing + Dummy floor), **ML-3** (`K-Means (k=3) + PCA` with `Churn` hidden), and **ML-2** (`Logistic Regression`, `Random Forest`, `HistGradientBoosting`) via the **ML-4** toolkit in [`model-evaluation/evaluator.py`](model-evaluation/evaluator.py). Full report: [`model-comparison-report/README.md`](model-comparison-report/README.md).
+
+### 1. Unsupervised Segmentation vs. Target
+
+Fitting `K-Means (k=3)` and 2D PCA (`53.4%` variance) purely on `X_train` separates three natural segments with a **>5× out-of-sample churn gradient**:
+- **Cluster 0** (Short-tenure Internet, `85.0%` month-to-month): **43.4%** train / **42.8%** test churn (`n_test = 678`)
+- **Cluster 1** (Long-tenure Internet, `57.6` mo avg tenure): **16.1%** train / **14.1%** test churn (`n_test = 419`)
+- **Cluster 2** (Phone-only / No Internet, `100%` no internet): **7.2%** train / **8.0%** test churn (`n_test = 312`)
+
+| K-Means + PCA Discovery | Cluster Churn Gradient |
+|:---:|:---:|
+| ![Unsupervised Clusters and PCA](model-comparison-report/figures/unsupervised_clusters_pca.png) | ![Cluster Churn Rates](model-comparison-report/figures/cluster_vs_churn_rates.png) |
+
+### 2. Cross-Paradigm Evaluation & Recommendation
+
+| Approach | Model | 5-Fold CV ROC-AUC | 5-Fold CV PR-AUC | Test Acc | Test F1 (`t=0.50`) | Test ROC-AUC | Test PR-AUC | OOF-Tuned F1 (`t_oof`) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **ML-2** | **HistGradientBoosting** | **0.8473 ± 0.0104** | **0.6665 ± 0.0199** | 0.8020 | 0.5867 | 0.8415 | 0.6527 | **0.6289** (`0.30`) |
+| **ML-2** | **Random Forest** | 0.8452 ± 0.0108 | 0.6612 ± 0.0222 | 0.8020 | 0.5792 | **0.8434** | **0.6589** | 0.6200 (`0.35`) |
+| **ML-2** | **Logistic Regression** | 0.8462 ± 0.0126 | 0.6615 ± 0.0192 | **0.8070** | **0.6069** | 0.8422 | 0.6350 | 0.6156 (`0.33`) |
+| **ML-3** | **K-Means (`k=3` Segment)** | 0.7107 ± 0.0112 | 0.3998 ± 0.0092 | 0.6650 | 0.5513 | 0.7105 | 0.3996 | 0.5513 |
+| **ML-1** | **Dummy (Majority)** | 0.5000 ± 0.0000 | 0.2654 ± 0.0001 | 0.7346 | 0.0000 | 0.5000 | 0.2654 | 0.0000 |
+
+| Confusion Matrices | Model Comparison Summary |
+|:---:|:---:|
+| ![Milestone Confusion Matrices](model-comparison-report/figures/confusion_matrices.png) | ![Model Comparison Summary](model-comparison-report/figures/model_comparison_summary.png) |
+
+**Recommendation:** Ship **`ML-2: HistGradientBoosting` at OOF threshold `t = 0.30`** for retention scoring (highest CV ROC-AUC `0.8473`, CV PR-AUC `0.6665`, and OOF-calibrated Test F1 `0.6289`, catching **289 / 374 = 77.3%** of churners), paired with `K-Means (k=3)` segment profiles for tailored retention playbooks — or `Logistic Regression` (`0.8462` CV AUC, `0.6069` F1 at `t = 0.50`) if linear auditability and lower outreach volume (`108` FP) are prioritized.
 
 ---
 
@@ -258,6 +295,15 @@ PC1 is essentially a *phenolic richness* axis (flavanoids, total phenols, OD280)
 
 ```
 .
+├── model-comparison-report/
+│   ├── pipeline.py                   # Unified ML-1/ML-2/ML-3/ML-4 comparison pipeline
+│   ├── test_milestone.py             # Automated tests for clustering, loading & plots
+│   ├── README.md                     # Milestone comparison report & recommendation
+│   ├── comparison_table.csv          # Unified metrics across all 5 approaches
+│   ├── cluster_profiles.csv          # Unsupervised segment profiles & churn alignment
+│   ├── classification_reports.txt    # Per-class precision, recall & F1 breakdown
+│   ├── summary.json                  # Full structured metrics & OOF calibration summary
+│   └── figures/                      # 6 milestone visualizations (PCA, clusters, CM, ROC, PR)
 ├── model-evaluation/
 │   ├── evaluator.py                  # Reusable CV, confusion matrix, ROC, PR & threshold toolkit
 │   ├── pipeline.py                   # CLI benchmark runner (--dataset fraud / telco)
@@ -318,7 +364,14 @@ PC1 is essentially a *phenolic richness* axis (flavanoids, total phenols, OD280)
    pip install -r requirements.txt
    ```
 
-3. **Run the Model Evaluation Toolkit & Unit Tests:**
+3. **Run the Milestone Model Comparison Report & Tests:**
+   ```bash
+   python model-comparison-report/pipeline.py
+   python -m unittest discover -s model-comparison-report -p "test_*.py" -v
+   ```
+   *Comparison tables, cluster profiles, and 6 charts are saved to `model-comparison-report/`.*
+
+4. **Run the Model Evaluation Toolkit & Unit Tests:**
    ```bash
    python model-evaluation/pipeline.py --dataset fraud --folds 5
    python model-evaluation/pipeline.py --dataset telco --folds 5
@@ -326,18 +379,18 @@ PC1 is essentially a *phenolic richness* axis (flavanoids, total phenols, OD280)
    ```
    *Figures and tabular reports are saved to `model-evaluation/`.*
 
-4. **Run the Supervised Classification Benchmark:**
+5. **Run the Supervised Classification Benchmark:**
    ```bash
    python main.py
    ```
    *Execution time is < 30 seconds. Output plots and metric summaries will be generated in `results/`.*
 
-5. **Run the From-Scratch Linear Regression Notebook:**
+6. **Run the From-Scratch Linear Regression Notebook:**
    ```bash
    jupyter notebook linear_regression_scratch.ipynb
    ```
 
-6. **Run the Unsupervised Learning Pipeline:**
+7. **Run the Unsupervised Learning Pipeline:**
    ```bash
    python unsupervised-learning/pipeline.py
    ```
